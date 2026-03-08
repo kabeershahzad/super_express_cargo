@@ -20,6 +20,7 @@ $userCity = $row['city'];
 $userOffice = $row['office'];
 
 $notification = '';
+$createdReceipt = '';
 
 if (isset($_POST['submit'])) {
     $date = $_POST['date'];
@@ -58,11 +59,16 @@ if (isset($_POST['submit'])) {
 
         if ($result) {
             $notification = 'Shipment created successfully!';
+            $createdReceipt = $receipt;
         } else {
             $notification = 'Error: Shipment not created!';
         }
         // Redirect with notification message
-        header('Location: createreceipt.php?notification=' . urlencode($notification));
+        $redirectUrl = 'createreceipt.php?notification=' . urlencode($notification);
+        if ($createdReceipt !== '') {
+            $redirectUrl .= '&created_receipt=' . urlencode($createdReceipt);
+        }
+        header('Location: ' . $redirectUrl);
         exit();
     } catch (Exception $e) {
         $notification = 'Error: ' . $e->getMessage();
@@ -74,6 +80,10 @@ if (isset($_POST['submit'])) {
 // Retrieve notification message if present
 if (isset($_GET['notification'])) {
     $notification = urldecode($_GET['notification']);
+}
+
+if (isset($_GET['created_receipt'])) {
+    $createdReceipt = urldecode($_GET['created_receipt']);
 }
 ?>
 <!DOCTYPE html>
@@ -297,24 +307,33 @@ if (isset($_GET['notification'])) {
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-    const notification = document.getElementById('notification');
-    const message = "<?php echo $notification; ?>";
-    if (message) {
-        notification.textContent = message;
-        notification.style.display = 'block';
-        setTimeout(function () {
-            notification.style.display = 'none';
+            const notification = document.getElementById('notification');
+            const message = <?php echo json_encode($notification); ?>;
+            const createdReceipt = <?php echo json_encode($createdReceipt); ?>;
 
-            // Remove notification param from URL without reload
+            if (message) {
+                notification.textContent = message;
+                notification.style.display = 'block';
+                setTimeout(function () {
+                    notification.style.display = 'none';
+                }, 2000);
+            }
+
+            if (createdReceipt) {
+                const iframe = document.createElement('iframe');
+                iframe.style.display = 'none';
+                iframe.src = "print_invoice.php?id=" + encodeURIComponent(createdReceipt) + "&prefetch=1";
+                document.body.appendChild(iframe);
+            }
+
+            // Remove query params from URL without reload
             if (window.history.replaceState) {
                 const url = new URL(window.location);
                 url.searchParams.delete('notification');
+                url.searchParams.delete('created_receipt');
                 window.history.replaceState({}, document.title, url.toString());
             }
-
-        }, 2000);
-    }
-});
+        });
     </script>
 </body>
 

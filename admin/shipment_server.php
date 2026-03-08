@@ -1,15 +1,14 @@
 <?php
-require 'config.php'; // DB connection
+require 'config.php';
 
 header('Content-Type: application/json');
 
-// Default values to avoid warnings
-$userid = $_POST['userid'] ?? 0;
-$limit = $_POST['length'] ?? 10;
-$start = $_POST['start'] ?? 0;
-$draw = $_POST['draw'] ?? 1;
+$userid = (int) ($_POST['userid'] ?? 0);
+$limit = (int) ($_POST['length'] ?? 10);
+$start = (int) ($_POST['start'] ?? 0);
+$draw = (int) ($_POST['draw'] ?? 1);
 $search = $_POST['search']['value'] ?? '';
-$orderIndex = $_POST['order'][0]['column'] ?? 0;
+$orderIndex = (int) ($_POST['order'][0]['column'] ?? 0);
 $orderDir = $_POST['order'][0]['dir'] ?? 'asc';
 
 $columns = [
@@ -34,59 +33,63 @@ $columns = [
     18 => 'address',
 ];
 
-// Validate column index
 $orderCol = $columns[$orderIndex] ?? 'shipment_id';
+$orderDir = strtolower($orderDir) === 'asc' ? 'ASC' : 'DESC';
 
-// Total record count (no filtering)
-$stmt = $con->prepare("SELECT COUNT(*) FROM shipments s JOIN users u ON s.origin = u.city WHERE u.userid = ?");
-$stmt->bind_param("i", $userid);
-$stmt->execute();
-$stmt->bind_result($totalData);
-$stmt->fetch();
-$stmt->close();
+$countSql = "SELECT COUNT(*)
+             FROM shipments s
+             JOIN users u ON s.origin = u.city
+             WHERE u.userid = ?";
+$countStmt = $con->prepare($countSql);
+$countStmt->bind_param("i", $userid);
+$countStmt->execute();
+$countStmt->bind_result($totalData);
+$countStmt->fetch();
+$countStmt->close();
+
+$searchCondition = '';
+$bindSearch = [];
+$searchTypes = '';
 $totalFiltered = $totalData;
 
-// Search filtering
-$searchCondition = "";
-$bindSearch = [];
-
-if (!empty($search)) {
-    $search = "%$search%";
+if ($search !== '') {
     $searchCondition = " AND (
-        s.receipt_no LIKE ? OR 
-        s.shipper_name LIKE ? OR 
+        s.receipt_no LIKE ? OR
+        s.shipper_name LIKE ? OR
         s.consignee_name LIKE ?
     )";
-    $bindSearch = array_fill(0, 3, $search); // 3 search fields
+    $searchParam = "%{$search}%";
+    $bindSearch = [$searchParam, $searchParam, $searchParam];
+    $searchTypes = "sss";
+
+    $filteredSql = "SELECT COUNT(*)
+                    FROM shipments s
+                    JOIN users u ON s.origin = u.city
+                    WHERE u.userid = ? {$searchCondition}";
+    $filteredStmt = $con->prepare($filteredSql);
+    $filteredTypes = "i" . $searchTypes;
+    $filteredParams = array_merge([$userid], $bindSearch);
+    $filteredStmt->bind_param($filteredTypes, ...$filteredParams);
+    $filteredStmt->execute();
+    $filteredStmt->bind_result($totalFiltered);
+    $filteredStmt->fetch();
+    $filteredStmt->close();
 }
 
-// Query with filtering, ordering, and pagination
-$sql = "SELECT s.* FROM shipments s
+$sql = "SELECT s.*
+        FROM shipments s
         JOIN users u ON s.origin = u.city
-        WHERE u.userid = ? $searchCondition
-        ORDER BY $orderCol $orderDir
+        WHERE u.userid = ? {$searchCondition}
+        ORDER BY {$orderCol} {$orderDir}
         LIMIT ?, ?";
 $stmt = $con->prepare($sql);
 
-// Build binding types and values
-$types = "i"; // for userid
-$params = [$userid];
-
-if (!empty($searchCondition)) {
-    $types .= str_repeat("s", count($bindSearch)); // ✅ Correct binding count
-    $params = array_merge($params, $bindSearch);
-}
-
-$types .= "ii"; // for LIMIT ?, ?
-$params[] = $start;
-$params[] = $limit;
-
-// Bind and execute
+$types = "i" . $searchTypes . "ii";
+$params = array_merge([$userid], $bindSearch, [$start, $limit]);
 $stmt->bind_param($types, ...$params);
 $stmt->execute();
 $result = $stmt->get_result();
 
-// Prepare data
 $data = [];
 while ($row = $result->fetch_assoc()) {
     $data[] = [
@@ -113,9 +116,9 @@ while ($row = $result->fetch_assoc()) {
 }
 
 echo json_encode([
-    "draw" => intval($draw),
-    "recordsTotal" => intval($totalData),
-    "recordsFiltered" => intval($totalFiltered),
-    "data" => $data
+    'draw' => $draw,
+    'recordsTotal' => (int) $totalData,
+    'recordsFiltered' => (int) $totalFiltered,
+    'data' => $data
 ]);
 ?>

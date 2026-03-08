@@ -34,6 +34,7 @@
     // Get the document ID from the URL
     const params = new URLSearchParams(window.location.search);
     const documentId = params.get("id");
+    const isPrefetch = params.get("prefetch") === "1";
 
     // Fetch the shipment data using PHP
     fetch(`fetch_shipment.php?id=${documentId}`)
@@ -183,7 +184,7 @@
 
 
                             {
-                              text: `\nDestinantion:  ${shipmentData["destination"]}`,
+                              text: `\nDestination:  ${shipmentData["destination"]}`,
                               alignment: "center",
                               fontSize: 13,
                             },
@@ -439,7 +440,7 @@
 
 
                             {
-                              text: `\nDestinantion:  ${shipmentData["destination"]}`,
+                              text: `\nDestination:  ${shipmentData["destination"]}`,
                               alignment: "center",
                               fontSize: 13,
                             },
@@ -575,33 +576,43 @@
 
 
             // Generate the PDF document
-            const pdfDocGenerator = pdfMake.createPdf(docDefinition);
-
-            // Open the PDF document in a new tab as a print prompt
-            pdfMake.createPdf(docDefinition).getBlob((blob) => {
-              const formData = new FormData();
-              const filename = `${shipmentData["receipt_no"]}.pdf`;
-              formData.append("pdf", blob, filename);
-
-              fetch("save_pdf.php", {
-                method: "POST",
-                body: formData,
-              })
-                .then((res) => res.json())
-                .then((data) => {
-                  if (data.success) {
-                    // ✅ Open PDF in new tab (not changing current URL)
-                    const printWindow = window.open(data.url, "_self");
-
-
-                  } else {
-                    alert("Failed to save PDF: " + data.error);
+            fetch(`save_pdf.php?action=existing&receipt_no=${encodeURIComponent(shipmentData["receipt_no"])}`)
+              .then((res) => res.json())
+              .then((existing) => {
+                if (existing.success && existing.exists && existing.url) {
+                  if (!isPrefetch) {
+                    window.location.href = existing.url;
                   }
-                })
-                .catch((err) => {
-                  console.error("Fetch error:", err);
+                  return;
+                }
+
+                pdfMake.createPdf(docDefinition).getBlob((blob) => {
+                  const formData = new FormData();
+                  const filename = `${shipmentData["receipt_no"]}.pdf`;
+                  formData.append("pdf", blob, filename);
+
+                  fetch("save_pdf.php", {
+                    method: "POST",
+                    body: formData,
+                  })
+                    .then((res) => res.json())
+                    .then((data) => {
+                      if (data.success) {
+                        if (!isPrefetch) {
+                          window.location.href = data.url;
+                        }
+                      } else {
+                        alert("Failed to save PDF: " + data.error);
+                      }
+                    })
+                    .catch((err) => {
+                      console.error("Fetch error:", err);
+                    });
                 });
-            });
+              })
+              .catch((err) => {
+                console.error("Error checking existing PDF:", err);
+              });
           });
         } else {
           console.log("Document does not exist");

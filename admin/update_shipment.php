@@ -65,6 +65,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         if (mysqli_stmt_execute($stmt)) {
+            invalidateReceiptPdfCache($old_receipt_no);
+            if ($new_receipt_no !== $old_receipt_no) {
+                invalidateReceiptPdfCache($new_receipt_no);
+            }
             echo 'success';
         } else {
             echo 'error: ' . mysqli_stmt_error($stmt);
@@ -82,5 +86,17 @@ function updateReceiptNumber($old_receipt_no, $destination) {
         return substr($old_receipt_no, 0, $lastDashIndex + 1) . $destination;
     }
     return $old_receipt_no;
+}
+
+function invalidateReceiptPdfCache($receipt_no) {
+    $safeReceiptNo = preg_replace('/[^A-Za-z0-9._-]/', '', (string)$receipt_no);
+    if ($safeReceiptNo === '') {
+        return;
+    }
+
+    $pdfPath = __DIR__ . '/receipts/' . $safeReceiptNo . '.pdf';
+    if (is_file($pdfPath)) {
+        unlink($pdfPath);
+    }
 }
 ?>

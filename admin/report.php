@@ -1,4 +1,3 @@
-
 <?php
 include('config.php');
 if (!isset($_SESSION['userid'])) {
@@ -9,6 +8,7 @@ $userid = $_SESSION['userid'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8" />
     <title>Delivery | Super Express</title>
@@ -104,7 +104,7 @@ $userid = $_SESSION['userid'];
 
         /* Responsive Modal Size */
         .modal-dialog {
-            
+
             width: 100%;
         }
 
@@ -133,7 +133,7 @@ $userid = $_SESSION['userid'];
 
         /* Ensure modal stays within viewport */
         .modal-dialog {
-            max-width:100%;
+            max-width: 100%;
             margin: 1.75rem auto;
         }
 
@@ -264,6 +264,16 @@ $userid = $_SESSION['userid'];
     <script>
         $(document).ready(function () {
             const viewModal = new bootstrap.Modal(document.getElementById('viewModal'));
+            const statusOptions = ['DISPATCHED', 'DELIVERED'];
+
+            function escapeHtml(value) {
+                return String(value ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
 
             const table = $('#myTable').DataTable({
                 processing: true,
@@ -309,13 +319,12 @@ $userid = $_SESSION['userid'];
                 if (this.dataset.shipment) {
                     selectedShipment = JSON.parse(this.dataset.shipment);
                 } else {
-                    // Adjusted indexes according to your comment and common sense
                     selectedShipment = {
                         shipment_id: data[0],
                         receipt_no: data[3],
-                        date: data[2],
-                        origin: data[3],
-                        destination: data[4],
+                        date: data[4],
+                        origin: data[1],
+                        destination: data[2],
                         status: data[5],
                         shipper_name: data[6],
                         shipper_contact: data[7],
@@ -332,8 +341,6 @@ $userid = $_SESSION['userid'];
                     };
                 }
 
-                // Build status HTML select dropdown only if needed, or you can customize
-                const statusOptions = ['DISPATCHED', 'DELIVERED']; // Example statuses
                 let statusHTML = `
             <div class="col-12 mt-3">
                 <label for="statusSelect" class="form-label">Status:</label>
@@ -346,34 +353,34 @@ $userid = $_SESSION['userid'];
                 let html = `
             <div class="row g-4">
                 <div class="col-md-6">
-                    <div><span class="text-muted">Date:</span><br><strong>${selectedShipment.date}</strong></div>
+                    <div><span class="text-muted">Date:</span><br><strong>${escapeHtml(selectedShipment.date)}</strong></div>
                 </div>
                 <div class="col-md-6">
-                    <div><span class="text-muted">CN Number:</span><br><strong>${selectedShipment.receipt_no}</strong></div>
+                    <div><span class="text-muted">CN Number:</span><br><strong>${escapeHtml(selectedShipment.receipt_no)}</strong></div>
                 </div>
                 <div class="col-md-6">
-                    <div><span class="text-muted">Origin:</span><br><strong>${selectedShipment.origin}</strong></div>
+                    <div><span class="text-muted">Origin:</span><br><strong>${escapeHtml(selectedShipment.origin)}</strong></div>
                 </div>
                 <div class="col-md-6">
-                    <div><span class="text-muted">Destination:</span><br><strong>${selectedShipment.destination}</strong></div>
+                    <div><span class="text-muted">Destination:</span><br><strong>${escapeHtml(selectedShipment.destination)}</strong></div>
                 </div>
                 <div class="col-md-6">
-                    <div><span class="text-muted">Shipper Name:</span><br><strong>${selectedShipment.shipper_name}</strong></div>
+                    <div><span class="text-muted">Shipper Name:</span><br><strong>${escapeHtml(selectedShipment.shipper_name)}</strong></div>
                 </div>
                 <div class="col-md-6">
-                    <div><span class="text-muted">Shipper Contact:</span><br><strong>${selectedShipment.shipper_contact}</strong></div>
+                    <div><span class="text-muted">Shipper Contact:</span><br><strong>${escapeHtml(selectedShipment.shipper_contact)}</strong></div>
                 </div>
                 <div class="col-md-6">
-                    <div><span class="text-muted">Consignee Name:</span><br><strong>${selectedShipment.consignee_name}</strong></div>
+                    <div><span class="text-muted">Consignee Name:</span><br><strong>${escapeHtml(selectedShipment.consignee_name)}</strong></div>
                 </div>
                 <div class="col-md-6">
-                    <div><span class="text-muted">Consignee Contact:</span><br><strong>${selectedShipment.consignee_contact}</strong></div>
+                    <div><span class="text-muted">Consignee Contact:</span><br><strong>${escapeHtml(selectedShipment.consignee_contact)}</strong></div>
                 </div>
                 <div class="col-6">
-                    <div><span class="text-muted">Address:</span><br><strong>${selectedShipment.address}</strong></div>
+                    <div><span class="text-muted">Address:</span><br><strong>${escapeHtml(selectedShipment.address)}</strong></div>
                 </div>
                 <div class="col-md-6">
-                    <div><span class="text-muted">Total Amount:</span><br><strong>${selectedShipment.total_amount}</strong></div>
+                    <div><span class="text-muted">Total Amount:</span><br><strong>${escapeHtml(selectedShipment.total_amount)}</strong></div>
                 </div>
                 ${statusHTML}
             </div>
@@ -425,11 +432,43 @@ $userid = $_SESSION['userid'];
                 }
             });
 
+            function openReceiptPrint(receiptNo) {
+                if (!receiptNo) {
+                    return;
+                }
+                const printWindow = window.open(
+                    "about:blank",
+                    "print_window_" + Date.now(),
+                    "width=880,height=608,left=100,top=60,resizable=yes,scrollbars=yes,toolbar=no,menubar=no,location=no,status=no"
+                );
+                if (!printWindow) {
+                    alert("Popup window blocked. Please allow popups for this site.");
+                    return;
+                }
+
+                fetch("save_pdf.php?action=existing&receipt_no=" + encodeURIComponent(receiptNo))
+                    .then((res) => res.json())
+                    .then((data) => {
+                        if (data.success && data.exists && data.url) {
+                            printWindow.location.href = data.url;
+                        } else {
+                            printWindow.location.href = "print_invoice.php?id=" + encodeURIComponent(receiptNo);
+                        }
+                    })
+                    .catch(() => {
+                        printWindow.location.href = "print_invoice.php?id=" + encodeURIComponent(receiptNo);
+                    });
+            }
+
             $('#printBtn').click(() => {
                 viewModal.hide();
-                if (selectedShipment) {
-                    window.open("print_invoice.php?id=" + encodeURIComponent(selectedShipment.receipt_no), "_blank");
+                if (selectedShipment && selectedShipment.receipt_no) {
+                    openReceiptPrint(selectedShipment.receipt_no);
                 }
+            });
+
+            $('#refresh-btn').click(() => {
+                table.ajax.reload(null, false);
             });
 
             $('#export-btn').click(() => {
@@ -441,7 +480,7 @@ $userid = $_SESSION['userid'];
                         }));
 
                 // Add header row, adjust headers to your actual columns
-                rows.unshift(["ID", "Origin", "Destination", "Receipt No.", "Date","Status", "Shipper", "Contact", "Consignee","Contact","Weight","Pcs","Mode","Rate","Local","Packing","Total","Office","Address"]);
+                rows.unshift(["ID", "Origin", "Destination", "Receipt No.", "Date", "Status", "Shipper", "Contact", "Consignee", "Contact", "Weight", "Pcs", "Mode", "Rate", "Local", "Packing", "Total", "Office", "Address"]);
 
                 const ws = XLSX.utils.aoa_to_sheet(rows);
 

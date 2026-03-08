@@ -17,6 +17,7 @@ $userOffice = $row['office'];
 
 <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dispatch | Super Express</title>
     <link rel="icon" href="./images/super-express-cargo.ico">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"
@@ -363,10 +364,6 @@ $userOffice = $row['office'];
                             </select>
                         </div>
 
-
-
-
-                        <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
                         <script>
                             $('#editDestination').on('change', function () {  // <-- corrected this
                                 var selectedCity = $(this).val();
@@ -463,6 +460,22 @@ $userOffice = $row['office'];
     <script>
 
         $(document).ready(function () {
+            function escapeHtml(value) {
+                return String(value ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function toInputDate(dmyDate) {
+                if (!dmyDate || typeof dmyDate !== 'string') return '';
+                const parts = dmyDate.split('-');
+                if (parts.length !== 3) return '';
+                return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+            }
+
             // Initialize DataTable and store instance in 'table' variable
             const table = $('#myTable').DataTable({
                 processing: true,
@@ -478,13 +491,12 @@ $userOffice = $row['office'];
                 lengthMenu: [10, 25, 50, 100],
                 order: [[0, 'desc']],
                 rowCallback: function (row, data, index) {
-                    const status = data[5].trim().toUpperCase();
+                    const status = (data[5] || '').toString().trim().toUpperCase();
                     const statusCell = $('td', row).eq(5); // Get the status column cell
-                    const date = data[4];
                     const dateCell = $('td', row).eq(4); // Get the status column cell
 
                     dateCell.addClass('fw-bold');
-                    // First, remove any previous Bootstrap table-* classes from the cell
+                    statusCell.removeClass('bg-warning bg-success text-black text-white fw-bold');
 
                     // Then apply the correct Bootstrap class based on status
                     if (status === 'DISPATCHED') {
@@ -547,39 +559,39 @@ $userOffice = $row['office'];
                 let html = `
     <div class="row g-4">
         <div class="col-md-6">
-            <div><span class="text-muted">Date:</span><br><strong>${selectedShipment.date}</strong></div>
+            <div><span class="text-muted">Date:</span><br><strong>${escapeHtml(selectedShipment.date)}</strong></div>
         </div>
         <div class="col-md-6">
-            <div><span class="text-muted">CN Number:</span><br><strong>${selectedShipment.receipt_no}</strong></div>
-        </div>
-
-        <div class="col-md-6">
-            <div><span class="text-muted">Origin:</span><br><strong>${selectedShipment.origin}</strong></div>
-        </div>
-        <div class="col-md-6">
-            <div><span class="text-muted">Destination:</span><br><strong>${selectedShipment.destination}</strong></div>
+            <div><span class="text-muted">CN Number:</span><br><strong>${escapeHtml(selectedShipment.receipt_no)}</strong></div>
         </div>
 
         <div class="col-md-6">
-            <div><span class="text-muted">Shipper Name:</span><br><strong>${selectedShipment.shipper_name}</strong></div>
+            <div><span class="text-muted">Origin:</span><br><strong>${escapeHtml(selectedShipment.origin)}</strong></div>
         </div>
         <div class="col-md-6">
-            <div><span class="text-muted">Shipper Contact:</span><br><strong>${selectedShipment.shipper_contact}</strong></div>
+            <div><span class="text-muted">Destination:</span><br><strong>${escapeHtml(selectedShipment.destination)}</strong></div>
         </div>
 
         <div class="col-md-6">
-            <div><span class="text-muted">Consignee Name:</span><br><strong>${selectedShipment.consignee_name}</strong></div>
+            <div><span class="text-muted">Shipper Name:</span><br><strong>${escapeHtml(selectedShipment.shipper_name)}</strong></div>
         </div>
         <div class="col-md-6">
-            <div><span class="text-muted">Consignee Contact:</span><br><strong>${selectedShipment.consignee_contact}</strong></div>
+            <div><span class="text-muted">Shipper Contact:</span><br><strong>${escapeHtml(selectedShipment.shipper_contact)}</strong></div>
+        </div>
+
+        <div class="col-md-6">
+            <div><span class="text-muted">Consignee Name:</span><br><strong>${escapeHtml(selectedShipment.consignee_name)}</strong></div>
+        </div>
+        <div class="col-md-6">
+            <div><span class="text-muted">Consignee Contact:</span><br><strong>${escapeHtml(selectedShipment.consignee_contact)}</strong></div>
         </div>
 
         <div class="col-12">
-            <div><span class="text-muted">Address:</span><br><strong>${selectedShipment.address}</strong></div>
+            <div><span class="text-muted">Address:</span><br><strong>${escapeHtml(selectedShipment.address)}</strong></div>
         </div>
 
         <div class="col-md-6">
-            <div><span class="text-muted">Total Amount:</span><br><strong>${selectedShipment.total_amount}</strong></div>
+            <div><span class="text-muted">Total Amount:</span><br><strong>${escapeHtml(selectedShipment.total_amount)}</strong></div>
         </div>
     </div>
 `;
@@ -633,23 +645,8 @@ $userOffice = $row['office'];
                     return;
                 }
 
-                const rawDate = selectedShipment.date; // e.g. "01-05-2025"
-                if (rawDate) {
-                    // Split the date by '-'
-                    const parts = rawDate.split('-'); // ["01", "05", "2025"]
-
-                    if (parts.length === 3) {
-                        // Rearrange parts to YYYY-MM-DD
-                        const formattedDate = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
-                        $('#editDate').val(formattedDate);
-                        console.log("Formatted date set:", formattedDate);
-                    } else {
-                        $('#editDate').val('');
-                        console.warn("Date format unexpected");
-                    }
-                } else {
-                    $('#editDate').val('');
-                } $('#editDestination').val(selectedShipment.destination || '');
+                $('#editDate').val(toInputDate(selectedShipment.date));
+                $('#editDestination').val(selectedShipment.destination || '');
                 $('#editreceipt_no').val(selectedShipment.receipt_no || '');
                 $('#editId').val(selectedShipment.shipment_id || '');
                 $('#editShipper').val(selectedShipment.shipper_name || '');
@@ -691,14 +688,40 @@ $userOffice = $row['office'];
                 });
             });
 
+            function openReceiptPrint(receiptNo) {
+                if (!receiptNo) {
+                    alert("No shipment selected for printing.");
+                    return;
+                }
+                const printWindow = window.open(
+                    "about:blank",
+                    "print_window_" + Date.now(),
+                    "width=880,height=608,left=100,top=60,resizable=yes,scrollbars=yes,toolbar=no,menubar=no,location=no,status=no"
+                );
+                if (!printWindow) {
+                    alert("Popup window blocked. Please allow popups for this site.");
+                    return;
+                }
+
+                fetch("save_pdf.php?action=existing&receipt_no=" + encodeURIComponent(receiptNo))
+                    .then((res) => res.json())
+                    .then((data) => {
+                        if (data.success && data.exists && data.url) {
+                            printWindow.location.href = data.url;
+                        } else {
+                            printWindow.location.href = "print_invoice.php?id=" + encodeURIComponent(receiptNo);
+                        }
+                    })
+                    .catch(() => {
+                        printWindow.location.href = "print_invoice.php?id=" + encodeURIComponent(receiptNo);
+                    });
+            }
+
             // Print invoice button
             $('#printBtn').click(() => {
                 viewModal.hide();
                 if (selectedShipment && selectedShipment.receipt_no) {
-                    window.open(
-                        "print_invoice.php?id=" + encodeURIComponent(selectedShipment.receipt_no),
-                        "_blank"
-                    );
+                    openReceiptPrint(selectedShipment.receipt_no);
                 } else {
                     alert("No shipment selected for printing.");
                 }
@@ -729,6 +752,10 @@ $userOffice = $row['office'];
                 const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
 
                 saveAs(new Blob([wbout], { type: "application/octet-stream" }), "Super Dispatch.xlsx");
+            });
+
+            $('#refresh-btn').click(() => {
+                table.ajax.reload(null, false);
             });
 
         });

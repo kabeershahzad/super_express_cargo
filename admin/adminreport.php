@@ -151,11 +151,36 @@ if (isset($_POST['delete'])) {
     order: [[0, "desc"]], // Sorting by the first column (ID) in descending order
   });
 
+  function openReceiptPrint(receiptNo) {
+    if (!receiptNo) return;
+    const printWindow = window.open(
+      "about:blank",
+      "print_window_" + Date.now(),
+      "width=880,height=608,left=100,top=60,resizable=yes,scrollbars=yes,toolbar=no,menubar=no,location=no,status=no"
+    );
+    if (!printWindow) {
+      alert("Popup window blocked. Please allow popups for this site.");
+      return;
+    }
+
+    fetch("save_pdf.php?action=existing&receipt_no=" + encodeURIComponent(receiptNo))
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.exists && data.url) {
+          printWindow.location.href = data.url;
+        } else {
+          printWindow.location.href = "print_invoice.php?id=" + encodeURIComponent(receiptNo);
+        }
+      })
+      .catch(() => {
+        printWindow.location.href = "print_invoice.php?id=" + encodeURIComponent(receiptNo);
+      });
+  }
+
   // Add click event listener to visible rows
   $("#myTable tbody").on("click", "tr", function () {
     var shipmentId = $(this).find("td").eq(4).text();
-    var url = "print_invoice.php?id=" + shipmentId;
-    window.open(url, "_blank");
+    openReceiptPrint(shipmentId);
   });
 
   document.getElementById("export-btn").addEventListener("click", function () {
